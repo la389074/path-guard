@@ -1,0 +1,5 @@
+{
+  "strict": false,
+  "report_limit": 20,
+  "required": ["/usr/local/bin", "/usr/bin", "/bin"]
+}
