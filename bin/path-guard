@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+LIB_DIR="$SCRIPT_DIR/../lib"
+
+# shellcheck source=../lib/path_guard.sh
+. "$LIB_DIR/path_guard.sh"
+
+usage() {
+    cat <<'USAGE'
+usage: path-guard [options]
+
+  --path VALUE   inspect VALUE instead of the current PATH
+  --strict       exit 1 when missing directories are reported
+  --apply        print the cleaned PATH on the last line
+  -h, --help     show this message
+USAGE
+}
+
+target=${PATH:-}
+strict=0
+apply=0
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --path) target="$2"; shift 2 ;;
+        --strict) strict=1; shift ;;
+        --apply) apply=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) printf 'unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+    esac
+done
+
+cleaned=$(pg_dedupe "$target")
+missing=$(pg_missing "$cleaned")
+
+pg_report "$target" "$cleaned" "$missing"
+
+if [ "$apply" -eq 1 ]; then
+    printf '%s\n' "$cleaned"
+fi
+
+if [ "$strict" -eq 1 ] && [ -n "$missing" ]; then
+    exit 1
+fi
+exit 0
