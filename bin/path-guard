@@ -6,11 +6,14 @@ LIB_DIR="$SCRIPT_DIR/../lib"
 
 # shellcheck source=../lib/path_guard.sh
 . "$LIB_DIR/path_guard.sh"
+# shellcheck source=../lib/path_config.sh
+. "$LIB_DIR/path_config.sh"
 
 usage() {
     cat <<'USAGE'
 usage: path-guard [options]
 
+  --config FILE  JSON settings file (default: config/path_guard.json)
   --path VALUE   inspect VALUE instead of the current PATH
   --strict       exit 1 when missing directories are reported
   --apply        print the cleaned PATH on the last line
@@ -18,12 +21,14 @@ usage: path-guard [options]
 USAGE
 }
 
+config_path="$SCRIPT_DIR/../config/path_guard.json"
 target=${PATH:-}
 strict=0
 apply=0
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        --config) config_path="$2"; shift 2 ;;
         --path) target="$2"; shift 2 ;;
         --strict) strict=1; shift ;;
         --apply) apply=1; shift ;;
@@ -31,6 +36,17 @@ while [ "$#" -gt 0 ]; do
         *) printf 'unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
     esac
 done
+
+if [ -f "$config_path" ] && ! pg_config_valid "$config_path"; then
+    printf 'warning: ignoring unreadable config %s\n' "$config_path" >&2
+fi
+
+if [ "$strict" -eq 0 ]; then
+    strict_raw=$(pg_config_get "$config_path" strict false)
+    case "$strict_raw" in
+        true) strict=1 ;;
+    esac
+fi
 
 cleaned=$(pg_dedupe "$target")
 missing=$(pg_missing "$cleaned")
